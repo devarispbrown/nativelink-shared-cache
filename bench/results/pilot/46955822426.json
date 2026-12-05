@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "run_id": 46955822426,
+  "run_url": "https://github.com/devarispbrown/nativelink-demo-rust/actions/runs/46955822426",
+  "head_sha": "b0ab134c5493c5e20c0fc892e329f76f00f9cab3",
+  "conclusion": "success",
+  "session": null,
+  "trial": null,
+  "strategy": null,
+  "scenario": null,
+  "role": null,
+  "measured": null,
+  "namespace": null,
+  "ref": null,
+  "label": null,
+  "runner": {
+    "nproc": 4,
+    "mem_gb": 15,
+    "location": "centralus",
+    "vm_size": "Standard_D4ads_v5",
+    "name": "GitHub Actions 1000022897"
+  },
+  "time_s": {
+    "queue": 3.0,
+    "job": 93.0,
+    "step_setup": 2.719,
+    "step_fetch": 69.639,
+    "step_build": 7.766,
+    "disk_cache_restore": null,
+    "disk_cache_save": null
+  },
+  "disk_cache": {
+    "restored_key": null,
+    "restore_archive_bytes": null,
+    "restore_archive_bytes_api": null,
+    "save_archive_bytes": null
+  },
+  "net": {
+    "setup": {
+      "rx_bytes": 57572624,
+      "tx_bytes": 232321,
+      "seconds": 2.719
+    },
+    "fetch": {
+      "rx_bytes": 308425263,
+      "tx_bytes": 1435198,
+      "seconds": 69.639
+    },
+    "build": {
+      "rx_bytes": 537813,
+      "tx_bytes": 838744,
+      "seconds": 7.766
+    },
+    "disk_cache_bytes_after_restore": null,
+    "disk_cache_bytes_after_build": null
+  },
+  "bep": {
+    "runner_count": {
+      "total": 1248,
+      "remote cache hit": 779,
+      "internal": 474
+    },
+    "actions_cacheable": 779,
+    "remote_cache_hits": 779,
+    "disk_cache_hits": 0,
+    "actions_executed": 0,
+    "hit_rate": 1.0,
+    "bazel_wall_ms": 7041,
+    "bazel_cpu_ms": 21570
+  },
+  "profile": {
+    "cache_check": {
+      "n": 779,
+      "p50_ms": 54.94,
+      "p95_ms": 93.078,
+      "sum_ms": 45496.3
+    },
+    "remote_download": {
+      "n": 779,
+      "p50_ms": 0.002,
+      "p95_ms": 0.003,
+      "sum_ms": 352.6
+    },
+    "remote_upload": {
+      "n": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "sum_ms": 0
+    }
+  }
+}

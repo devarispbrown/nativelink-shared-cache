@@ -1,0 +1,43 @@
+# Smoke test of the deployed cache from a GitHub-hosted runner (acceptance):
+# - two-pass Bazel build over mTLS; pass 2 must hit >= 90% of cacheable actions
+# - a request without a client certificate is rejected
+# Manual trigger only. Credentials: repo secrets set by `make gh-secrets` (deploy/Makefile).
+name: deploy-smoke
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      NL_CACHE_HOST: ${{ vars.NL_CACHE_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      # bazel-contrib/setup-bazel 0.19.2 (docs/RECON.md Q4). Installs bazelisk.
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+      - name: Runner location
+        run: |
+          curl -s -m 3 -H Metadata:true "http://169.254.169.254/metadata/instance/compute?api-version=2021-02-01" \
+            | jq -c '{location, vmSize}' || echo "IMDS not reachable"
+      - name: Write client credentials
+        env:
+          CA: ${{ secrets.NL_CA_CRT }}
+          CRT: ${{ secrets.NL_CLIENT_CRT }}
+          KEY: ${{ secrets.NL_CLIENT_KEY }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/nl"
+          printf '%s\n' "$CA" > "$RUNNER_TEMP/nl/ca.crt"
+          printf '%s\n' "$CRT" > "$RUNNER_TEMP/nl/client.crt"
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/nl/client.key"
+      - name: TCP connect time to the cache (10 samples, ms)
+        run: |
+          for i in $(seq 10); do curl -s -o /dev/null -m 5 -w '%{time_connect}\n' "https://${NL_CACHE_HOST}/" || true; done \
+            | awk '$1>0{printf "%.1f\n", $1*1000}' | sort -n | tr '\n' ' '; echo
+      - name: Reject without client certificate
+        run: deploy/scripts/reject-test.sh "${NL_CACHE_HOST}:443" "$RUNNER_TEMP/nl"
+      - name: Two-pass smoke build
+        run: deploy/scripts/smoke.sh "${NL_CACHE_HOST}:443" "$RUNNER_TEMP/nl"

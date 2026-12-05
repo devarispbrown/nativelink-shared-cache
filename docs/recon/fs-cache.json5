@@ -1,0 +1,47 @@
+// Validation config: cache-only NativeLink v1.9.1, filesystem store on a mounted volume (/data).
+// Field names verified against nativelink-config/src/{cas_server,stores}.rs at tag v1.9.1 (e2581651)
+// and nativelink-config/examples/filesystem_cas.json5 at the same tag.
+// instance_name "" because nativelink-action writes no --remote_instance_name (src/main.ts:227-231 @ e51b024).
+{
+  stores: [
+    {
+      name: "CAS_MAIN_STORE",
+      verify: {
+        verify_size: true,
+        verify_hash: true,
+        backend: {
+          filesystem: {
+            content_path: "/data/cas",
+            temp_path: "/data/tmp-cas",
+            eviction_policy: { max_bytes: "10gb" },
+          },
+        },
+      },
+    },
+    {
+      name: "AC_MAIN_STORE",
+      filesystem: {
+        content_path: "/data/ac",
+        temp_path: "/data/tmp-ac",
+        eviction_policy: { max_bytes: "1gb" },
+      },
+    },
+    {
+      name: "BEP_STORE",
+      memory: { eviction_policy: { max_bytes: "100mb" } },
+    },
+  ],
+  servers: [
+    {
+      listener: { http: { socket_address: "0.0.0.0:50051" } },
+      services: {
+        cas: [{ instance_name: "", cas_store: "CAS_MAIN_STORE" }],
+        ac: [{ instance_name: "", ac_store: "AC_MAIN_STORE" }],
+        capabilities: [{ instance_name: "" }],
+        bytestream: [{ instance_name: "", cas_store: "CAS_MAIN_STORE" }],
+        experimental_bep: { store: "BEP_STORE" },
+        health: {},
+      },
+    },
+  ],
+}

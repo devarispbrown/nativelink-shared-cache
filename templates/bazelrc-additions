@@ -1,0 +1,27 @@
+
+# --- Shared NativeLink cache (added by NativeLink Self-Hosted Setup) ---
+# CI does not need these lines: .github/workflows/nativelink-build.yml sets up
+# the cache on runners. They are for developer machines and local agent
+# sessions, which opt in with: bazel build --config=nativelink //...
+#
+# Where the cache is. Port 443 for laptops and CI; the Copilot cloud agent uses
+# port __NATIVELINK_AGENT_PORT__ through its own setup steps.
+build:nativelink --remote_cache=grpcs://__NATIVELINK_HOST__:__NATIVELINK_PORT__
+# Keep build outputs in the cache unless a local step needs them.
+build:nativelink --remote_download_minimal
+# Cache lookups are round trips; allow more in flight than the CPU count.
+# Local actions stay capped by --local_resources.
+build:nativelink --jobs=64
+# zstd on the wire; the cache server advertises it. Fewer bytes, same speed
+# in CI (bench/REPORT.md).
+build:nativelink --remote_cache_compression
+# If the cache is unreachable, build locally instead of failing.
+build:nativelink --remote_local_fallback
+build:nativelink --incompatible_remote_local_fallback_for_remote_cache
+# Each person's client certificate lives outside the repository. Put these
+# three lines, with your own paths, in .bazelrc.user (read below) or ~/.bazelrc:
+#   build:nativelink --tls_certificate=/path/to/ca.crt
+#   build:nativelink --tls_client_certificate=/path/to/client.crt
+#   build:nativelink --tls_client_key=/path/to/client.key
+try-import %workspace%/.bazelrc.user
+# --- end shared NativeLink cache ---

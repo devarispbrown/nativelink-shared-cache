@@ -1,0 +1,88 @@
+# One Fly Machine, one volume, in iad (Ashburn): the US-East host from
+# docs/RECON.md Q6. Fly docs checked 2026-12-01; URLs inline.
+
+app = "nativelink-shared-cache-dpb"
+primary_region = "iad"
+
+[build]
+  # Released NativeLink image + CA bundle + config. See Dockerfile.
+  dockerfile = "Dockerfile"
+
+[env]
+  # Cloudflare R2 bucket used in validation (location hint ENAM). Not secret.
+  NL_S3_ENDPOINT = "https://d4f65fe30237ea7aa73dd806d0e19f5f.r2.cloudflarestorage.com"
+  NL_S3_REGION = "auto"
+  NL_S3_BUCKET = "nativelink-recon"
+  NL_S3_INSECURE_ALLOW_HTTP = "false"
+  # NL_S3_ACCESS_KEY_ID and NL_S3_SECRET_ACCESS_KEY are Fly secrets (make fly-secrets).
+
+# TLS material written to files from base64 secrets.
+# "The referenced secret's value must be base64 encoded." https://fly.io/docs/apps/secrets/
+[[files]]
+  guest_path = "/etc/nativelink/tls/server.crt"
+  secret_name = "TLS_SERVER_CRT_B64"
+
+[[files]]
+  guest_path = "/etc/nativelink/tls/server.key"
+  secret_name = "TLS_SERVER_KEY_B64"
+
+[[files]]
+  guest_path = "/etc/nativelink/tls/client-ca.crt"
+  secret_name = "TLS_CLIENT_CA_B64"
+
+# Trusted only by the read-only "agents" listener (config/cache.json5).
+[[files]]
+  guest_path = "/etc/nativelink/tls/reader-ca.crt"
+  secret_name = "TLS_READER_CA_B64"
+
+# Fast tier. Volumes are "tied to that hardware" and attach to one Machine.
+# https://fly.io/docs/volumes/overview/
+[mounts]
+  source = "nativelink_data"
+  destination = "/data"
+  initial_size = "10gb"
+
+# Raw TCP passthrough: "If you don't specify handlers, we just forward TCP to
+# your app as-is." NativeLink terminates TLS itself, so mTLS is end to end.
+# Raw TCP needs a dedicated IPv4: `fly ips allocate-v4`.
+# https://fly.io/docs/networking/services/
+[[services]]
+  internal_port = 50051
+  protocol = "tcp"
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 443
+    handlers = []
+
+# 8443 goes to the read-only "agents" listener (50052), which trusts only the
+# readers CA and serves instance "pr" with a read-only action cache. Agent
+# sandboxes use it; Copilot's agent firewall intercepts TLS on 443 but not on
+# 8443 (docs/RECON.md "Q5 live test").
+[[services]]
+  internal_port = 50052
+  protocol = "tcp"
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 8443
+    handlers = []
+
+# Health: plain HTTP on 8080, which is not in [[services]] and so not public.
+# Top-level checks may use any internal port. https://fly.io/docs/reference/configuration/
+[checks]
+  [checks.status]
+    type = "http"
+    port = 8080
+    path = "/status"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

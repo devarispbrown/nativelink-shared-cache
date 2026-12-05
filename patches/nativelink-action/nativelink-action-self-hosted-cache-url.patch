@@ -1,0 +1,503 @@
+From 984f9c43956e7fc65bbd4a7437f481f54636d340 Mon Sep 17 00:00:00 2001
+From: DeVaris Brown <devaris@devaris.com>
+Date: Tue, 1 Dec 2026 22:14:11 -0800
+Subject: [PATCH 1/2] Format README with prettier
+
+Output of `pnpm format:write` on main: README.md is not prettier-clean, and the lint job (tools/pre-commit-hooks.nix, prettier hook) runs the formatter. No content change.
+---
+ README.md | 14 ++++++++------
+ 1 file changed, 8 insertions(+), 6 deletions(-)
+
+diff --git a/README.md b/README.md
+index b3d1918..d38dd5d 100644
+--- a/README.md
++++ b/README.md
+@@ -4,17 +4,19 @@
+ [![Coverage](./badges/coverage.svg)](./badges/coverage.svg)
+ 
+ This action sets up your repository to use
+-[NativeLink Cloud](https://aws.amazon.com/marketplace/pp/prodview-agvj564jeoywo) for your Bazel build. We primarily
+-set the values in your `.bazelrc` (creating or appending this as necessary) and
+-assume you're doing the rest of the Bazel setup.
++[NativeLink Cloud](https://aws.amazon.com/marketplace/pp/prodview-agvj564jeoywo)
++for your Bazel build. We primarily set the values in your `.bazelrc` (creating
++or appending this as necessary) and assume you're doing the rest of the Bazel
++setup.
+ 
+ ## Which NativeLink is this for?
+ 
+ There are two ways to run NativeLink, and this action is written for the first:
+ 
+-- **NativeLink Cloud** — the managed service on [AWS](https://aws.amazon.com/marketplace/pp/prodview-agvj564jeoywo). You sign up, you get
+-  an account, and the cache and build-event endpoints are hosted for you. Every
+-  default in this action assumes this.
++- **NativeLink Cloud** — the managed service on
++  [AWS](https://aws.amazon.com/marketplace/pp/prodview-agvj564jeoywo). You sign
++  up, you get an account, and the cache and build-event endpoints are hosted for
++  you. Every default in this action assumes this.
+ - **NativeLink Enterprise (on-prem / self-hosted)** — NativeLink running inside
+   your own infrastructure, on your own network. See
+   [enterprise.nativelink.com](https://enterprise.nativelink.com).
+-- 
+2.43.0
+
+
+From 8699bda71fa840954ed480b4206fe71c08eeafeb Mon Sep 17 00:00:00 2001
+From: DeVaris Brown <devaris@devaris.com>
+Date: Tue, 1 Dec 2026 22:15:03 -0800
+Subject: [PATCH 2/2] Allow self-hosted use with only cache_url
+
+api_key, account and prefix are NativeLink Cloud identities. When a caller
+sets cache_url (a self-hosted or custom endpoint), account and prefix are no
+longer required, and api_key is needed only if the server uses API keys.
+Without cache_url all three stay required, because every default is derived
+from them.
+
+Each .bazelrc line is now written only when its value exists:
+- the x-nativelink-api-key headers only when api_key is given, instead of
+  sending a blank credential;
+- --bes_backend only when bes_url is given or derivable from prefix. A
+  Cloud hostname built from an empty prefix makes Bazel exit 38 when the
+  BES upload fails, even though the build itself succeeded;
+- --bes_results_url only when given or derivable from account.
+
+With cache_url and no api_key, the action logs that no API key header is
+sent, so a deployment that issues keys gets a hint before the build fails.
+Attribution with no build events is skipped with a warning, because the
+ticket travels as a BES keyword. Buck2 omits http_headers when no api_key is
+given.
+
+Behavior with Cloud inputs is unchanged, including a custom cache_url
+alongside them. Verified against NativeLink v1.9.1 (cache-only and with
+services.experimental_bep): Bazel 9.3.3 gets remote cache hits and exits 0.
+---
+ README.md              |  14 +++++
+ __tests__/main.test.ts | 126 +++++++++++++++++++++++++++++++++++++++++
+ action.yml             |  26 ++++++---
+ dist/index.js          | Bin 1013749 -> 1016202 bytes
+ dist/index.js.map      | Bin 1674005 -> 1677096 bytes
+ src/main.ts            |  70 ++++++++++++++++++-----
+ 6 files changed, 213 insertions(+), 23 deletions(-)
+
+diff --git a/README.md b/README.md
+index d38dd5d..44c3a0e 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,20 @@ be right: your cache, build-event and scheduler endpoints are your own, so pass
+ `cache_url`, `bes_url` and `scheduler_url` explicitly. Take the values from the
+ NativeLink application for your deployment rather than constructing them.
+ 
++Once `cache_url` is set, `account` and `prefix` are optional, and so is
++`api_key`. The API key header is sent only when `api_key` is given, and build
++events are sent only when `bes_url` is given. If your NativeLink server does not
++use API keys (for example, open-source NativeLink), `cache_url` is the only
++input you need:
++
++```yaml
++- uses: TraceMachina/nativelink-action@v0
++  with:
++    cache_url: grpcs://cache.example.com
++```
++
++If your deployment issues API keys, keep passing `api_key`.
++
+ ## Usage
+ 
+ Three inputs are required — `api_key`, `account` and `prefix` — and all three
+diff --git a/__tests__/main.test.ts b/__tests__/main.test.ts
+index dd0bcb2..3d96159 100644
+--- a/__tests__/main.test.ts
++++ b/__tests__/main.test.ts
+@@ -635,3 +635,129 @@ it('Writes buck2 config with a scheduler', async () => {
+   const buckconfig = vol.readFileSync('.buckconfig', 'utf-8') as string
+   expect(buckconfig).toContain('engine_address = scheduler.example:443')
+ })
++
++describe('self-hosted without NativeLink Cloud inputs', () => {
++  beforeEach(() => {
++    vol.reset()
++    vol.mkdirSync(process.cwd(), { recursive: true })
++  })
++
++  afterEach(() => {
++    jest.resetAllMocks()
++  })
++
++  const bazelrc = () =>
++    vol.toJSON()[`${process.cwd()}/.bazelrc`] as string | undefined
++
++  it('needs only cache_url and writes no Cloud endpoints or blank credentials', async () => {
++    const core = makeCore({ cache_url: 'grpcs://cache.example.com' })
++    await run(core)
++    expect(core.setFailed).not.toHaveBeenCalled()
++    expect(bazelrc()).toEqual(`build --remote_cache=grpcs://cache.example.com
++build --remote_timeout=600`)
++  })
++
++  it('sends the api key header when one is given', async () => {
++    const core = makeCore({
++      cache_url: 'grpcs://cache.example.com',
++      api_key: 'self-hosted-key'
++    })
++    await run(core)
++    expect(core.setFailed).not.toHaveBeenCalled()
++    expect(bazelrc()).toEqual(`build --remote_cache=grpcs://cache.example.com
++build --remote_header=x-nativelink-api-key=self-hosted-key
++build --remote_timeout=600`)
++  })
++
++  it('streams build events only to an explicit bes_url', async () => {
++    const core = makeCore({
++      cache_url: 'grpcs://cache.example.com',
++      bes_url: 'grpcs://cache.example.com',
++      bes_results_url: 'https://builds.example.com/invocation'
++    })
++    await run(core)
++    expect(core.setFailed).not.toHaveBeenCalled()
++    expect(bazelrc()).toEqual(`build --remote_cache=grpcs://cache.example.com
++build --bes_backend=grpcs://cache.example.com
++build --bes_results_url=https://builds.example.com/invocation
++build --remote_timeout=600`)
++  })
++
++  it('keeps the Cloud build-event defaults when a custom cache_url comes with Cloud inputs', async () => {
++    const core = makeCore({
++      ...defaultInputs,
++      cache_url: 'http://cache-url-foo'
++    })
++    await run(core)
++    expect(core.setFailed).not.toHaveBeenCalled()
++    expect(bazelrc()).toEqual(
++      defaultBazelOutput.replace(
++        'grpcs://cas-demo-prefix.build-faster.nativelink.net',
++        'http://cache-url-foo'
++      )
++    )
++  })
++
++  it.each(['api_key', 'account', 'prefix'])(
++    'still requires %s when no cache_url is given',
++    async (missing) => {
++      const inputs: Record<string, string> = { ...defaultInputs }
++      delete inputs[missing]
++      const core = makeCore(inputs)
++      await run(core)
++      expect(core.setFailed).toHaveBeenCalledWith(
++        `Input ${missing} is required but was not provided`
++      )
++      expect(bazelrc()).toBeUndefined()
++    }
++  )
++
++  it('omits the buck2 header when no api key is given', async () => {
++    const core = makeCore({
++      cache_url: 'grpcs://cache.example.com',
++      build_system: 'buck2'
++    })
++    await run(core)
++    expect(core.setFailed).not.toHaveBeenCalled()
++    const buckconfig = vol.toJSON()[`${process.cwd()}/.buckconfig`] as string
++    expect(buckconfig).toContain('cas_address = cache.example.com:443')
++    expect(buckconfig).not.toContain('http_headers')
++  })
++
++  it('says when no api key header is sent, and only then', async () => {
++    const noKey = makeCore({ cache_url: 'grpcs://cache.example.com' })
++    await run(noKey)
++    expect(noKey.info).toHaveBeenCalledWith(
++      expect.stringContaining('no x-nativelink-api-key header is sent')
++    )
++
++    const withKey = makeCore({
++      cache_url: 'grpcs://cache.example.com',
++      api_key: 'self-hosted-key'
++    })
++    await run(withKey)
++    expect(withKey.info).not.toHaveBeenCalledWith(
++      expect.stringContaining('no x-nativelink-api-key header')
++    )
++
++    const cloud = makeCore(defaultInputs)
++    await run(cloud)
++    expect(cloud.info).not.toHaveBeenCalledWith(
++      expect.stringContaining('no x-nativelink-api-key header')
++    )
++  })
++
++  it('skips attribution with a warning when no build events are sent', async () => {
++    const core = makeCore({
++      cache_url: 'grpcs://cache.example.com',
++      attribution_url: 'https://attribution.example.com'
++    })
++    await run(core)
++    expect(core.setFailed).not.toHaveBeenCalled()
++    expect(core.warning).toHaveBeenCalledWith(
++      expect.stringContaining('attribution was skipped')
++    )
++    expect(core.getIDToken).not.toHaveBeenCalled()
++    expect(bazelrc()).not.toContain('--bes_keywords')
++  })
++})
+diff --git a/action.yml b/action.yml
+index feb9417..5af3dd5 100644
+--- a/action.yml
++++ b/action.yml
+@@ -12,21 +12,31 @@ branding:
+ # Define your inputs here.
+ inputs:
+   api_key:
+-    description: API Key for Nativelink
+-    required: true
++    description: >-
++      API Key for Nativelink. Required unless cache_url is set. With cache_url,
++      it is sent only when given; leave it out only for a server without API-key
++      authentication.
++    required: false
+   account:
+-    description: Nativelink Account Name
+-    required: true
++    description: >-
++      Nativelink Account Name. Required unless cache_url is set.
++    required: false
+   prefix:
+-    description: Nativelink Cache Prefix
+-    required: true
++    description: >-
++      Nativelink Cache Prefix. Required unless cache_url is set.
++    required: false
+   build_system:
+     description: 'Build system: bazel or buck2'
+     default: bazel
+   cache_url:
+-    description: Nativelink Cache URL
++    description: >-
++      Nativelink Cache URL. Set this for a self-hosted deployment; account and
++      prefix then become optional, and api_key is needed only if the server uses
++      API keys.
+   bes_url:
+-    description: Nativelink Build Event Service URL
++    description: >-
++      Nativelink Build Event Service URL. Defaults to NativeLink Cloud when
++      prefix is set; with neither set, no build events are sent.
+   bes_results_url:
+     description: Nativelink Build Results URL
+   scheduler_url:
+diff --git a/dist/index.js b/dist/index.js
+index 1b7eff2a5b84746eb5b3209cae9c8c70fb3ff998..15c6a1bae915b32d8625a9b67fa5bfe99958b95b 100644
+GIT binary patch
+delta 2316
+zcmZ`)O>Y}T7*@VNDJlp>6j0w3DRxwQb0{JouAzw&p$HU0nhGSSlJV|1o@PB`c4p%k
+z6!}n9NF2EAAK(XYAj$!dxNzZ$_yvetFR0Cd8$vv@ySBHgu{@XAcb<9Q=Y8I1{(e&a
+z`r$j@f3w_KTB3DwnOo-vVc=7PGpWhcIre;?2UHD&Jc@TjK&mB)ORuSfG?dreuNCV`
+z8}3b0`UBh!Gvb7QAmnj@R6vZ}P#e`C=6M0vdeNaBW$HjB?&}UGp~>TcIAK+vQ!TKO
+zgW;&+tI#9nx+=u|NKzI^t2o=_lkm7S!n8@qW@t23xvLsHi>8`JD9L<>J{G2~!hK^C
+z?3EA9Hfh7!6!6bO5pZvf_z4f%NU_F3-vH8AE##a9t%d?$;?x1qaH8*4Zx>u8wISE0
+zyd7t=mm*R*x$qw7E|<%c%ax)>%jK5`ghszEZw%a@UAfa45Km`|rEFq%Q3wcXfhm%T
+zj!_)g)*xw(TonY|McQ$XG!IZFwPI2Xt?zCZZ8Qr_JqwsuO)iUCg@KFC^*g;-plWET
+z^mx-(?FMc@TbRLhI^^2ktf{3!-y<dcb{4Y6gik&*JSY$jSS~#>qQMKjY@ilRP>gYU
+z2Str2KR<|qg#}_w@jh=ycS>{7w|iq9A!{n1>nFQrxj@W;t?&q1O=N`4)1r*U>qERn
+zM8q7_IfFjC#5t6so4qu;vd`_?6!CwS)%ea%JPTm`e;Kx-b#bwhrNQW^whhj+?54z`
+zQ8Bp~1P=a_qMTet24~UPM^hK~S3ViKc)WUj$PWBI#yjS@2yLTNskSvGgN-iq$?6WB
+z#NY)Sp_o+e#bWQV07&SbngOqgQ(`tWnbBm*NOH&u6k4u3(#8S_WXaSAj7o8{h<2Qy
+z2n&|xV68^7Mv{9vZw!XiXky~i%M*>on!+_%yhK>6V<?0~S)wt@Z?G@8PyAHCE^e(P
+zqhgEM*t**dv}hU%PpsxS%#=iE212(S`MhRGVH^Y;0OIMZ*5@XgE|sSVB25yGF1P2R
+znKkF)QHh3T?0!mJ_d|5A{OZL&w@1cp<F;T_WG{-RC`r~Pe!~2a+ak2l4y|`NNtK&?
+zO_;&#_s!a>7pRP?K9k4f!tSgTnV<6B#VHo6Tz3wt%ss|&YwGdN0qh)>sN;tt<A^CN
+zx=S}yt#%`|h6eNDH4Q5spB?o{vEhkXR&6ivaDc}$eR`O5tXK?qLm3`X<)v$f_xt{4
+z&tWj~>9k*N(`<a!X@<I<Ka6fw-Won!jD9J-K4HU9LUg|Q=Cd*N${Rz6(e?M{#(OBQ
+zMThQa^xNjxTo$dHi$z(lELh;*H=HXe@Lod1^Y}kj@@WoN`^9w={IimOJ2R-Z9tecu
+zz>1PJaReGN#~$F>&F4Ooxy6gA&BsFz;yH$M9OIA)*a@CfV))0}g}1d-;1zmuweV=R
+zeGXESPXfDL9W<3L3-I&_6FuF^O;~Z-@-J7fMNdnk(PZ)FmgL;SGaGw$>?JyR2;ij%
+zO@(2tsRVB~fxsgHm!lTa)W@RP<Q}{VEt<dhckAb=tB&KO?WFnmWsJ@@Ua|ccd6&M7
+ze)@1}n9jOe(H}cw(fKw#oZS6ta(4)87;6M;6l)A?9BTq=5^D-;8fyk?7V8D9D?d!`
+IzW7(}KeOBPfdBvi
+
+delta 239
+zcmeBbw)^_tc0-@}<bV2Xlfy0bSW1dYQzy@`bb>J6S~_rmL=<W@tv9FIBr;BZX<@wi
+zn5{hH<ah^%$v187HotRFU<5HHUvQG#T<*loCX|y}qL7qWm73$6pO==Iu3)P$Inz^-
+zk!$h=PZJ;+;U&w%l~kIUlcJ!jo0M8S`JSg5P&m<B14!=h*4QlO^MY|wh}HCfgS;%8
+z%lx}JC+kP*O>PWRXr3F{J~xsPh?#(x8Hibcm=%cGfS4VKIe?fGh`E568;E&;m=}oo
+Lw$F{^f2$4vQnFbJ
+
+diff --git a/dist/index.js.map b/dist/index.js.map
+index 508ae8851d3c158b7bfc2b2b8f979a3b186c65e2..e48e701226499565d0c80c209f89e36faac2c9eb 100644
+GIT binary patch
+delta 3393
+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
+
+delta 696
+zcmaLST}YEr7zc2+z5CR8_L(dCctt7~@62VkU?DzxH$=p05Y0KmHb25S)>20!umxRM
+zd9mb>4@6yr1!`sDjDhT~`!2$ZJ_x#~`)(q<2zrj|>#B?2d!F;0!~Z$&((2f~g|W5X
+zI9|MMGVmV*t<v;lew246I%`EKampw<@{G6q?ZO!i$AP0fJoFWB$YzNzCQtI%&@sM0
+zwJp|iV)%ic>oX4iZoEl5nC0#1<6>D(@3RhOQ~B}Ci0t#FMyEKW4~c_Y6D?xdnrJEe
+zGOslJe71?trLE<&mzPa^Z=n_8yHUPbEX)=Q8lojSA`v|?5F;@WGqI35QctX;p;9cc
+zdOt2bVGQqk-4-l;ZnWUqBD3J9w@i=n3Ui@t-9g(s9+T7_R-))%a5%B+h37x_I>fzs
+zuiN=gUe0T`;NcI>-6Be_kAmtC<MpR(o61NgjPs8jduo$QPL~<)a;Fhzp0U>kItHZ&
+zlXG^@pO=}j%V?9NNtNcv>#P~ytg<8c<vH6h0;oAL{&bl&SEya5E5>&c0D6=dKuqZd
+z=vGt!P_Bf;Hv(`qq(lLt!4oQ|{YoD|UvMe}Y9Lgr+o(PKtEBdHNJ#=DgEVSH$^XuP
+zou){O1cP+elTnqp$j5^ltX~4?1$<ax2Mm`e;#%nM4_De=vX2rfn@qNdXNlZ^T1jrQ
+n4y`V54)D<yb7RhDYnZK88L<&NaS$hQ5jWXI8Y|VRC-eR%gFE*=
+
+diff --git a/src/main.ts b/src/main.ts
+index 005fe6a..7a2439e 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -154,9 +154,26 @@ async function fetchBuildTicket(
+ 
+ export async function run(core: CoreType): Promise<void> {
+   try {
+-    const apiKey = core.getInput('api_key', { required: true })
+-    const account = core.getInput('account', { required: true })
+-    const prefix = core.getInput('prefix', { required: true })
++    // A cache_url means the caller brings their own endpoint (self-hosted
++    // NativeLink, or a custom address). Nothing else is derivable from a
++    // NativeLink Cloud account then, so the Cloud identity inputs become
++    // optional. Without a cache_url they stay required: every default below is
++    // built from them.
++    let cacheUrl = core.getInput('cache_url')
++    const cloudInputsRequired = cacheUrl === ''
++    const apiKey = core.getInput('api_key', { required: cloudInputsRequired })
++    const account = core.getInput('account', { required: cloudInputsRequired })
++    const prefix = core.getInput('prefix', { required: cloudInputsRequired })
++    // Say so when no key is sent: correct for a server without API-key auth
++    // (open-source NativeLink), but a deployment that issues keys would only
++    // fail later, at build time, without this hint.
++    if (!cloudInputsRequired && apiKey === '') {
++      core.info(
++        'NativeLink: no api_key given, so no x-nativelink-api-key header is sent. ' +
++          'This is correct for a NativeLink server without API-key authentication; ' +
++          'if your deployment issues API keys, set api_key.'
++      )
++    }
+     let raw_environment = core.getInput('environment')
+     if (raw_environment === '') {
+       raw_environment = 'prod'
+@@ -166,7 +183,6 @@ export async function run(core: CoreType): Promise<void> {
+     }
+     const environment = raw_environment as Environment
+ 
+-    let cacheUrl = core.getInput('cache_url')
+     if (cacheUrl === '') {
+       if (environment === 'prod') {
+         cacheUrl = `grpcs://cas-${prefix}.build-faster.nativelink.net`
+@@ -175,8 +191,13 @@ export async function run(core: CoreType): Promise<void> {
+       }
+     }
+ 
++    // The build-event defaults point at NativeLink Cloud and are derived from
++    // the prefix and account. With neither given there is nothing to derive
++    // from, and a Cloud hostname built from an empty prefix would fail the
++    // build at upload time (Bazel exits 38 when the BES upload fails), so the
++    // build-event lines are left out instead.
+     let besUrl = core.getInput('bes_url')
+-    if (besUrl === '') {
++    if (besUrl === '' && prefix !== '') {
+       if (environment === 'prod') {
+         besUrl = `grpcs://bes-${prefix}.build-faster.nativelink.net`
+       } else {
+@@ -185,7 +206,7 @@ export async function run(core: CoreType): Promise<void> {
+     }
+ 
+     let besResultsUrl = core.getInput('bes_results_url')
+-    if (besResultsUrl === '') {
++    if (besResultsUrl === '' && account !== '') {
+       if (environment === 'prod') {
+         besResultsUrl = `https://app.nativelink.com/a/${account}/build`
+       } else {
+@@ -224,12 +245,24 @@ export async function run(core: CoreType): Promise<void> {
+         }
+       }
+ 
+-      let bazelConfig = `build --remote_cache=${cacheUrl}
+-build --remote_header=x-nativelink-api-key=${apiKey}
+-build --bes_backend=${besUrl}
+-build --bes_header=x-nativelink-api-key=${apiKey}
+-build --bes_results_url=${besResultsUrl}
+-build --remote_timeout=${remoteTimeout}`
++      // Each line only when its value exists. An empty header value would send
++      // a blank credential, and an empty --bes_backend or --bes_results_url is
++      // not "off" but a malformed flag.
++      const bazelLines = [`build --remote_cache=${cacheUrl}`]
++      if (apiKey !== '') {
++        bazelLines.push(`build --remote_header=x-nativelink-api-key=${apiKey}`)
++      }
++      if (besUrl !== '') {
++        bazelLines.push(`build --bes_backend=${besUrl}`)
++        if (apiKey !== '') {
++          bazelLines.push(`build --bes_header=x-nativelink-api-key=${apiKey}`)
++        }
++      }
++      if (besResultsUrl !== '') {
++        bazelLines.push(`build --bes_results_url=${besResultsUrl}`)
++      }
++      bazelLines.push(`build --remote_timeout=${remoteTimeout}`)
++      let bazelConfig = bazelLines.join('\n')
+ 
+       // Only when the user supplied one: an empty --remote_executor is not
+       // "no remote execution", it is a Bazel error.
+@@ -239,8 +272,13 @@ build --remote_timeout=${remoteTimeout}`
+ 
+       // Build attribution, when configured. Appended to the same .bazelrc the
+       // cache settings go in, so the customer does not have to thread a flag
+-      // through their own build command.
+-      if (attributionUrl !== '') {
++      // through their own build command. The ticket travels as a BES keyword,
++      // so without a BES backend there is nothing to carry it.
++      if (attributionUrl !== '' && besUrl === '') {
++        core.warning(
++          'NativeLink build attribution needs build events, but no bes_url is set; attribution was skipped.'
++        )
++      } else if (attributionUrl !== '') {
+         let audience = core.getInput('attribution_audience')
+         if (audience === '') {
+           audience = 'nativelink.com'
+@@ -291,7 +329,9 @@ build --remote_timeout=${remoteTimeout}`
+           action_cache_address: cacheUrl.replace('grpcs://', '') + ':443',
+           cas_address: cacheUrl.replace('grpcs://', '') + ':443',
+           tls: true,
+-          http_headers: `x-nativelink-api-key:${apiKey}`
++          ...(apiKey !== ''
++            ? { http_headers: `x-nativelink-api-key:${apiKey}` }
++            : {})
+         }
+       }
+       if (existingBuck2config !== '') {
+-- 
+2.43.0
+

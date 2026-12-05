@@ -1,0 +1,33 @@
+# NativeLink Self-Hosted Setup on Fly.io, next to the cache (iad). Not deployed
+# by default: the prototype runs locally with smee.io. To deploy, from the
+# repository root:
+#   fly apps create nativelink-setup-dpb
+#   fly secrets import -a nativelink-setup-dpb < app/.env   # APP_ID, PRIVATE_KEY, ...
+#   fly deploy . --config app/fly.toml --dockerfile app/Dockerfile
+# Then set the GitHub App's webhook URL to https://nativelink-setup-dpb.fly.dev/api/github/webhooks
+# and its setup/callback URLs to https://nativelink-setup-dpb.fly.dev/setup.
+app = "nativelink-setup-dpb"
+primary_region = "iad"
+
+[env]
+  BASE_URL = "https://nativelink-setup-dpb.fly.dev"
+  # Unset WEBHOOK_PROXY_URL in production: GitHub calls the app directly.
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # Probot answers GET /ping with "PONG" (probot lib/server/handlers/ping.js).
+  [[http_service.checks]]
+    method = "GET"
+    path = "/ping"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

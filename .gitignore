@@ -1,0 +1,38 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+.pnpm-store/
+dist/
+coverage/
+
+# Rust
+target/
+**/*.rs.bk
+
+# Bazel
+bazel-*
+.bazelrc.user
+MODULE.bazel.lock.bak
+
+# Secrets
+.env*
+!.env.example
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# deploy: TLS material and local env
+deploy/.certs/
+*.crt
+
+# Wrangler local state
+.wrangler/
+demo/recordings/*.mp4
+demo/.last-repo
+__pycache__/
+demo/.prep-pr
