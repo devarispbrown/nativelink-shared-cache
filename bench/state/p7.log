@@ -1,0 +1,45 @@
+21:02:33 [combined] t1 prep p7-t1-d-a6a7
+21:02:41 [combined] dispatched p7/t1/combined/prep/prep/p7-t1-d-a6a7 -> run 47039664640
+21:14:17 [combined] run 47039664640 prep: success
+21:14:17 [combined] t1 S4 start
+21:14:28 [combined] dispatched p7/t1/combined/S4/warm0/p7-t1-d-a6a7 -> run 47041102403
+21:15:49 [combined] run 47041102403 warm0: success
+21:16:00 [combined] dispatched p7/t1/combined/S4/history1/p7-t1-d-a6a7 -> run 47041300682
+21:17:42 [combined] run 47041300682 history1: success
+21:17:52 [combined] dispatched p7/t1/combined/S4/history2/p7-t1-d-a6a7 -> run 47041522781
+21:19:35 [combined] run 47041522781 history2: success
+21:19:46 [combined] dispatched p7/t1/combined/S4/history3/p7-t1-d-a6a7 -> run 47041755016
+21:21:28 [combined] run 47041755016 history3: success
+21:21:36 [combined] dispatched p7/t1/combined/S4/warm3/p7-t1-d-a6a7 -> run 47041987792
+21:22:58 [combined] run 47041987792 warm3: success
+21:23:01 [combined] recorded and deleted 4 disk caches for p7-t1-d-a6a7
+21:23:01 [combined] t2 prep p7-t2-d-d0fd
+21:23:10 [combined] dispatched p7/t2/combined/prep/prep/p7-t2-d-d0fd -> run 47042174928
+21:31:41 [combined] run 47042174928 prep: success
+21:31:41 [combined] t2 S4 start
+21:31:52 [combined] dispatched p7/t2/combined/S4/warm0/p7-t2-d-d0fd -> run 47043239326
+21:33:13 [combined] run 47043239326 warm0: success
+21:33:25 [combined] dispatched p7/t2/combined/S4/history1/p7-t2-d-d0fd -> run 47043426318
+21:35:07 [combined] run 47043426318 history1: success
+21:35:18 [combined] dispatched p7/t2/combined/S4/history2/p7-t2-d-d0fd -> run 47043657985
+21:37:01 [combined] run 47043657985 history2: success
+21:37:13 [combined] dispatched p7/t2/combined/S4/history3/p7-t2-d-d0fd -> run 47043888053
+21:38:35 [combined] run 47043888053 history3: success
+21:38:44 [combined] dispatched p7/t2/combined/S4/warm3/p7-t2-d-d0fd -> run 47044066368
+21:40:27 [combined] run 47044066368 warm3: success
+21:40:29 [combined] recorded and deleted 4 disk caches for p7-t2-d-d0fd
+21:40:29 [combined] t3 prep p7-t3-d-ceda
+21:40:39 [combined] dispatched p7/t3/combined/prep/prep/p7-t3-d-ceda -> run 47044297227
+21:48:51 [combined] run 47044297227 prep: success
+21:48:51 [combined] t3 S4 start
+21:49:01 [combined] dispatched p7/t3/combined/S4/warm0/p7-t3-d-ceda -> run 47045324220
+21:50:23 [combined] run 47045324220 warm0: success
+21:50:33 [combined] dispatched p7/t3/combined/S4/history1/p7-t3-d-ceda -> run 47045515354
+21:52:15 [combined] run 47045515354 history1: success
+21:52:28 [combined] dispatched p7/t3/combined/S4/history2/p7-t3-d-ceda -> run 47045750522
+21:54:10 [combined] run 47045750522 history2: success
+21:54:21 [combined] dispatched p7/t3/combined/S4/history3/p7-t3-d-ceda -> run 47045982887
+21:56:23 [combined] run 47045982887 history3: success
+21:56:33 [combined] dispatched p7/t3/combined/S4/warm3/p7-t3-d-ceda -> run 47046256022
+21:57:54 [combined] run 47046256022 warm3: success
+21:57:57 [combined] recorded and deleted 4 disk caches for p7-t3-d-ceda

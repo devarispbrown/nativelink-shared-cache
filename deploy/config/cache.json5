@@ -1,0 +1,177 @@
+// NativeLink shared cache: one container, cache only (no remote execution).
+//
+// Image: ghcr.io/tracemachina/nativelink:v1.9.1 (pinned by digest in ../Dockerfile).
+// Every key below was checked against the v1.9.1 config source. Links point at
+// the exact line. Abbreviations used in the comments:
+//   S = https://github.com/TraceMachina/nativelink/blob/v1.9.1/nativelink-config/src/stores.rs
+//   C = https://github.com/TraceMachina/nativelink/blob/v1.9.1/nativelink-config/src/cas_server.rs
+// Validated (docs/RECON.md Q3) against MinIO and Cloudflare R2.
+//
+// Values in "${...}" are expanded from the environment at startup
+// (convert_string_with_shellexpand, used on every field below that takes one).
+// Required environment:
+//   NL_S3_ENDPOINT, NL_S3_REGION, NL_S3_BUCKET,
+//   NL_S3_ACCESS_KEY_ID, NL_S3_SECRET_ACCESS_KEY,
+//   NL_S3_INSECURE_ALLOW_HTTP ("true" only for the local MinIO rehearsal).
+// Required files (mTLS, docs/RECON.md Q2):
+//   /etc/nativelink/tls/server.crt, server.key, client-ca.crt
+{
+  // C#L1992: `stores`, a list of named store specs (name: S#L818).
+  stores: [
+    {
+      name: "CAS_MAIN_STORE",
+      // S#L1238 VerifySpec. Rejects uploads whose size (S#L1251) or hash
+      // (S#L1259) does not match the digest the client claimed.
+      verify: {
+        verify_size: true,
+        verify_hash: true,
+        backend: {
+          // S#L1086 FastSlowSpec: reads try `fast` (S#L1089) first, then
+          // `slow` (S#L1098), and populate `fast` on a slow hit.
+          fast_slow: {
+            fast: {
+              // S#L824 FilesystemSpec on the mounted volume.
+              // content_path S#L831, temp_path S#L839, eviction_policy S#L850.
+              filesystem: {
+                content_path: "/data/cas",
+                temp_path: "/data/tmp-cas",
+                // S#L1334 EvictionPolicy, max_bytes S#L1338. Sized for the
+                // 10 GB volume in fly.toml, leaving room for the AC and temp files.
+                eviction_policy: { max_bytes: "7gb" },
+              },
+            },
+            slow: {
+              // S#L255 experimental_cloud_object_store, provider "aws" =
+              // S#L1381 ExperimentalAwsSpec (any S3-compatible endpoint).
+              experimental_cloud_object_store: {
+                provider: "aws",
+                region: "${NL_S3_REGION}", // S#L1384. "auto" for R2.
+                bucket: "${NL_S3_BUCKET}", // S#L1388
+                endpoint: "${NL_S3_ENDPOINT}", // S#L1395
+                force_path_style: true, // S#L1403. Needed for MinIO; R2 accepts it.
+                access_key_id: "${NL_S3_ACCESS_KEY_ID}", // S#L1408
+                secret_access_key: "${NL_S3_SECRET_ACCESS_KEY}", // S#L1413
+                // S#L1492 CommonObjectSpec (flattened into this object, S#L1416):
+                key_prefix: "cas/", // S#L1495
+                // S#L1541. HTTPS-only unless true. Local MinIO only.
+                insecure_allow_http: "${NL_S3_INSECURE_ALLOW_HTTP}",
+                // S#L1499 retry = S#L2221 Retry: max_retries S#L2225,
+                // delay S#L2229, jitter S#L2240. Values from
+                // nativelink-config/examples/s3_compatible_backend.json5 @ v1.9.1.
+                retry: { max_retries: 6, delay: 0.3, jitter: 0.5 },
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      name: "AC_MAIN_STORE",
+      // Same two tiers as the CAS, under a separate key prefix.
+      fast_slow: {
+        fast: {
+          filesystem: {
+            content_path: "/data/ac",
+            temp_path: "/data/tmp-ac",
+            eviction_policy: { max_bytes: "1gb" },
+          },
+        },
+        slow: {
+          experimental_cloud_object_store: {
+            provider: "aws",
+            region: "${NL_S3_REGION}",
+            bucket: "${NL_S3_BUCKET}",
+            endpoint: "${NL_S3_ENDPOINT}",
+            force_path_style: true,
+            access_key_id: "${NL_S3_ACCESS_KEY_ID}",
+            secret_access_key: "${NL_S3_SECRET_ACCESS_KEY}",
+            key_prefix: "ac/",
+            insecure_allow_http: "${NL_S3_INSECURE_ALLOW_HTTP}",
+            retry: { max_retries: 6, delay: 0.3, jitter: 0.5 },
+          },
+        },
+      },
+    },
+    {
+      // Sink for the Build Event Protocol stream (C#L577 BepConfig.store).
+      // S#L1155 MemorySpec: build events are not kept across restarts.
+      name: "BEP_STORE",
+      memory: { eviction_policy: { max_bytes: "100mb" } },
+    },
+  ],
+
+  // C#L2003: `servers`. Two listeners in the same process.
+  servers: [
+    {
+      name: "public",
+      listener: {
+        // C#L811 HttpListener, socket_address C#L815.
+        http: {
+          socket_address: "0.0.0.0:50051",
+          // C#L706 TlsConfig. client_ca_file (C#L718) makes a client
+          // certificate mandatory: mTLS. Verified in docs/RECON.md Q2.
+          tls: {
+            cert_file: "/etc/nativelink/tls/server.crt",
+            key_file: "/etc/nativelink/tls/server.key",
+            client_ca_file: "/etc/nativelink/tls/client-ca.crt",
+          },
+        },
+      },
+      // C#L624 ServicesConfig. instance_name "" because nativelink-action
+      // writes no --remote_instance_name (nativelink-action src/main.ts:227-231 @ e51b024).
+      services: {
+        cas: [{ instance_name: "", cas_store: "CAS_MAIN_STORE" }], // C#L131
+        ac: [{ instance_name: "", ac_store: "AC_MAIN_STORE" }], // C#L116
+        // C#L259 CapabilitiesConfig. No remote_execution: cache only.
+        // remote_cache_compression (C#L275) advertises zstd and accepts REAPI
+        // compressed-blobs/zstd on ByteStream; Bazel opts in with
+        // --remote_cache_compression. Clients without the flag are unaffected.
+        capabilities: [{ instance_name: "", remote_cache_compression: true }],
+        bytestream: [{ instance_name: "", cas_store: "CAS_MAIN_STORE" }], // C#L416
+        experimental_bep: { store: "BEP_STORE" }, // C#L577
+      },
+    },
+    {
+      // Read-only listener for agents and other untrusted clients. It trusts
+      // only the readers CA (scripts/certs.sh readers-init), so writer certs
+      // are refused here and reader certs are refused on "public". It serves
+      // instance "pr" only. read_only applies per instance name, collected
+      // across server blocks, later entry wins
+      // (C#L2038-2052 action_cache_read_only_by_instance), so "pr" must not be
+      // served writable anywhere. The AC key is the action digest alone
+      // (nativelink-service/src/ac_server.rs:106 @ v1.9.1), so "pr" reads
+      // the results CI wrote under "". CAS uploads stay allowed; blobs are
+      // content-addressed and checked (verify store).
+      name: "agents",
+      listener: {
+        http: {
+          socket_address: "0.0.0.0:50052",
+          tls: {
+            cert_file: "/etc/nativelink/tls/server.crt",
+            key_file: "/etc/nativelink/tls/server.key",
+            client_ca_file: "/etc/nativelink/tls/reader-ca.crt",
+          },
+        },
+      },
+      services: {
+        cas: [{ instance_name: "pr", cas_store: "CAS_MAIN_STORE" }],
+        // C#L122-125 read_only: UpdateActionResult returns PermissionDenied
+        // and capabilities report update_enabled: false.
+        ac: [{ instance_name: "pr", ac_store: "AC_MAIN_STORE", read_only: true }],
+        capabilities: [{ instance_name: "pr", remote_cache_compression: true }],
+        bytestream: [{ instance_name: "pr", cas_store: "CAS_MAIN_STORE" }],
+      },
+    },
+    {
+      // Plain HTTP health endpoint for the host's health checks. The public
+      // listener requires a client certificate, which a health checker does
+      // not have. This port is never exposed publicly.
+      name: "health",
+      listener: { http: { socket_address: "0.0.0.0:8080" } },
+      services: {
+        // C#L550 HealthConfig. Defaults: path "/status", readiness "/ready".
+        health: {},
+      },
+    },
+  ],
+}

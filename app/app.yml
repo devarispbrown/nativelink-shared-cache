@@ -1,0 +1,36 @@
+# GitHub App manifest for NativeLink Self-Hosted Setup.
+# Format: https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest
+# `npm run register` reads this file, replaces ${BASE_URL} and ${WEBHOOK_URL},
+# and posts it to GitHub. Permission choices: docs/DECISIONS.md.
+name: NativeLink Self-Hosted Setup
+url: https://github.com/devarispbrown/nativelink-shared-cache
+description: >-
+  Connects repositories to a self-hosted NativeLink build cache. Opens one pull
+  request per repository with a CI workflow, Copilot agent setup steps, and
+  .bazelrc settings. Writes no secrets.
+public: false
+hook_attributes:
+  url: ${WEBHOOK_URL}
+  active: true
+redirect_url: ${BASE_URL}/register/callback
+callback_urls:
+  - ${BASE_URL}/setup
+setup_url: ${BASE_URL}/setup
+setup_on_update: true
+# GitHub signs the installer in and sends ?code= to setup_url, so the setup
+# page can check that the person has access to the installation.
+request_oauth_on_install: true
+default_permissions:
+  # Create the branch and commit (.bazelrc, files under .github/).
+  contents: write
+  # Create/update files under .github/workflows. GitHub requires this
+  # separately from contents: "If your app specifically needs to access or edit
+  # Actions files in the .github/workflows directory, request the Workflows
+  # repository permission." (docs.github.com, Choosing permissions for a GitHub App)
+  workflows: write
+  # Open the setup pull request.
+  pull_requests: write
+  # Required for every app; read-only repository metadata.
+  metadata: read
+# Installation events are delivered to every app without subscribing.
+default_events: []

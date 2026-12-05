@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "run_id": 47014631110,
+  "run_url": "https://github.com/devarispbrown/nativelink-demo-rust/actions/runs/47014631110",
+  "head_sha": "164d46a68f2ef95172194ff893bc97892523bf80",
+  "conclusion": "success",
+  "session": "p6",
+  "trial": 2,
+  "strategy": "nativelink",
+  "scenario": "S5",
+  "role": "dep1",
+  "measured": true,
+  "namespace": "p6-t2-c-c666",
+  "ref": "bench/p6-t2-c-c666/s5/dep1",
+  "label": "p6/t2/nativelink/S5/dep1/p6-t2-c-c666",
+  "runner": {
+    "nproc": 4,
+    "mem_gb": 15,
+    "location": null,
+    "vm_size": null,
+    "name": "GitHub Actions 1000023265"
+  },
+  "time_s": {
+    "queue": 2.0,
+    "job": 160.0,
+    "step_setup": 7.36,
+    "step_fetch": 60.179,
+    "step_build": 79.147,
+    "disk_cache_restore": null,
+    "disk_cache_save": null
+  },
+  "disk_cache": {
+    "restored_key": null,
+    "restore_archive_bytes": null,
+    "restore_archive_bytes_api": null,
+    "save_archive_bytes": null
+  },
+  "net": {
+    "setup": {
+      "rx_bytes": 39766,
+      "tx_bytes": 1606,
+      "seconds": 7.36
+    },
+    "fetch": {
+      "rx_bytes": 361900,
+      "tx_bytes": 20426,
+      "seconds": 60.179
+    },
+    "build": {
+      "rx_bytes": 621277,
+      "tx_bytes": 41920,
+      "seconds": 79.147
+    },
+    "disk_cache_bytes_after_restore": null,
+    "disk_cache_bytes_after_build": null
+  },
+  "bep": {
+    "runner_count": {
+      "total": 1248,
+      "remote cache hit": 742,
+      "internal": 474,
+      "processwrapper-sandbox": 37
+    },
+    "actions_cacheable": 779,
+    "remote_cache_hits": 742,
+    "disk_cache_hits": 0,
+    "actions_executed": 37,
+    "hit_rate": 0.9525,
+    "bazel_wall_ms": 78216,
+    "bazel_cpu_ms": 28500
+  },
+  "profile": {
+    "cache_check": {
+      "n": 779,
+      "p50_ms": 98.797,
+      "p95_ms": 262.863,
+      "sum_ms": 95397.3
+    },
+    "remote_download": {
+      "n": 742,
+      "p50_ms": 0.001,
+      "p95_ms": 0.002,
+      "sum_ms": 448.7
+    },
+    "remote_upload": {
+      "n": 108,
+      "p50_ms": 357.582,
+      "p95_ms": 982.229,
+      "sum_ms": 57568.2
+    }
+  }
+}

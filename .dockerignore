@@ -1,0 +1,11 @@
+# Context for app/Dockerfile (repository root). Keep secrets and build
+# outputs out of the image build context.
+**/node_modules
+**/.env
+**/.env.*
+deploy/.certs
+**/*.pem
+**/*.key
+.git
+bench
+demo

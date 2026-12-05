@@ -1,0 +1,85 @@
+// Validation config: cache-only NativeLink v1.9.1, S3-compatible slow tier (R2/S3/MinIO) with a filesystem fast tier.
+// Field names verified against nativelink-config/src/stores.rs and
+// nativelink-config/examples/{s3_compatible_backend,s3_backend_with_local_fast_cas}.json5 at tag v1.9.1 (e2581651).
+// Credentials come from env vars via shellexpand (convert_string_with_shellexpand); never inline them.
+// Tested with MinIO (http://minio:9000, region us-east-1, insecure_allow_http true) and Cloudflare R2
+// (https://<account_id>.r2.cloudflarestorage.com, region "auto", insecure_allow_http false). See docs/RECON.md Q3.
+{
+  stores: [
+    {
+      name: "CAS_MAIN_STORE",
+      verify: {
+        verify_size: true,
+        verify_hash: true,
+        backend: {
+          fast_slow: {
+            fast: {
+              filesystem: {
+                content_path: "/data/cas",
+                temp_path: "/data/tmp-cas",
+                eviction_policy: { max_bytes: "10gb" },
+              },
+            },
+            slow: {
+              experimental_cloud_object_store: {
+                provider: "aws",
+                region: "${NL_S3_REGION}",
+                endpoint: "${NL_S3_ENDPOINT}",
+                force_path_style: true,
+                insecure_allow_http: "${NL_S3_INSECURE_ALLOW_HTTP}", // "true" only for local MinIO; "false" for R2/S3 (stores.rs:1537-1541 @ v1.9.1)
+                bucket: "${NL_S3_BUCKET}",
+                access_key_id: "${NL_S3_ACCESS_KEY_ID}",
+                secret_access_key: "${NL_S3_SECRET_ACCESS_KEY}",
+                key_prefix: "cas/",
+                retry: { max_retries: 6, delay: 0.3, jitter: 0.5 },
+              },
+            },
+          },
+        },
+      },
+    },
+    {
+      name: "AC_MAIN_STORE",
+      fast_slow: {
+        fast: {
+          filesystem: {
+            content_path: "/data/ac",
+            temp_path: "/data/tmp-ac",
+            eviction_policy: { max_bytes: "1gb" },
+          },
+        },
+        slow: {
+          experimental_cloud_object_store: {
+            provider: "aws",
+            region: "${NL_S3_REGION}",
+            endpoint: "${NL_S3_ENDPOINT}",
+            force_path_style: true,
+            insecure_allow_http: "${NL_S3_INSECURE_ALLOW_HTTP}", // "true" only for local MinIO; "false" for R2/S3 (stores.rs:1537-1541 @ v1.9.1)
+            bucket: "${NL_S3_BUCKET}",
+            access_key_id: "${NL_S3_ACCESS_KEY_ID}",
+            secret_access_key: "${NL_S3_SECRET_ACCESS_KEY}",
+            key_prefix: "ac/",
+            retry: { max_retries: 6, delay: 0.3, jitter: 0.5 },
+          },
+        },
+      },
+    },
+    {
+      name: "BEP_STORE",
+      memory: { eviction_policy: { max_bytes: "100mb" } },
+    },
+  ],
+  servers: [
+    {
+      listener: { http: { socket_address: "0.0.0.0:50051" } },
+      services: {
+        cas: [{ instance_name: "", cas_store: "CAS_MAIN_STORE" }],
+        ac: [{ instance_name: "", ac_store: "AC_MAIN_STORE" }],
+        capabilities: [{ instance_name: "" }],
+        bytestream: [{ instance_name: "", cas_store: "CAS_MAIN_STORE" }],
+        experimental_bep: { store: "BEP_STORE" },
+        health: {},
+      },
+    },
+  ],
+}

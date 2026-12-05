@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "run_id": 47041102403,
+  "run_url": "https://github.com/devarispbrown/nativelink-demo-rust/actions/runs/47041102403",
+  "head_sha": "8a81f91b0a7086931a2812c6f205836202436877",
+  "conclusion": "success",
+  "session": "p7",
+  "trial": 1,
+  "strategy": "combined",
+  "scenario": "S4",
+  "role": "warm0",
+  "measured": true,
+  "namespace": "p7-t1-d-a6a7",
+  "ref": "bench/p7-t1-d-a6a7/s4/s4",
+  "label": "p7/t1/combined/S4/warm0/p7-t1-d-a6a7",
+  "runner": {
+    "nproc": 4,
+    "mem_gb": 15,
+    "location": null,
+    "vm_size": null,
+    "name": "GitHub Actions 1000023367"
+  },
+  "time_s": {
+    "queue": 2.0,
+    "job": 80.0,
+    "step_setup": 4.572,
+    "step_fetch": 60.023,
+    "step_build": 4.49,
+    "disk_cache_restore": 2.053,
+    "disk_cache_save": null
+  },
+  "disk_cache": {
+    "restored_key": "setup-bazel-1-linux-x64-disk-bench-p7-t1-d-a6a7-3bb0eecaddb4da4bdf0887205f29118ba39c15d931c61815d8f1e5ce0d10a7f6",
+    "restore_archive_bytes": 221528847,
+    "restore_archive_bytes_api": 221528847,
+    "save_archive_bytes": null
+  },
+  "net": {
+    "setup": {
+      "rx_bytes": 193223,
+      "tx_bytes": 5872,
+      "seconds": 4.572
+    },
+    "fetch": {
+      "rx_bytes": 221187,
+      "tx_bytes": 10729,
+      "seconds": 60.023
+    },
+    "build": {
+      "rx_bytes": 134,
+      "tx_bytes": 378,
+      "seconds": 4.49
+    },
+    "disk_cache_bytes_after_restore": 1069738303,
+    "disk_cache_bytes_after_build": 1069738303
+  },
+  "bep": {
+    "runner_count": {
+      "total": 1248,
+      "disk cache hit": 779,
+      "internal": 474
+    },
+    "actions_cacheable": 779,
+    "remote_cache_hits": 0,
+    "disk_cache_hits": 779,
+    "actions_executed": 0,
+    "hit_rate": 1.0,
+    "bazel_wall_ms": 3938,
+    "bazel_cpu_ms": 14780
+  },
+  "profile": {
+    "cache_check": {
+      "n": 779,
+      "p50_ms": 0.362,
+      "p95_ms": 3.257,
+      "sum_ms": 786.5
+    },
+    "remote_download": {
+      "n": 779,
+      "p50_ms": 0.001,
+      "p95_ms": 0.002,
+      "sum_ms": 1.2
+    },
+    "remote_upload": {
+      "n": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "sum_ms": 0
+    }
+  }
+}

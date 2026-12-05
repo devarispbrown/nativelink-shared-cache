@@ -1,0 +1,57 @@
+name: NativeLink cache receipt
+description: >-
+  Posts one pull-request comment, updated in place, with the build's remote
+  cache hit rate, actions executed vs cached, wall time, and the measured
+  wall-time difference against the repository's last cold build. Reads Bazel's Build Event Protocol JSON (BuildMetrics).
+inputs:
+  bep-file:
+    description: Path to the file written by bazel --build_event_json_file.
+    required: true
+  baseline-file:
+    description: >-
+      Where to write a new cold-build baseline. When no baseline exists yet
+      (no trusted `nativelink-baseline` artifact in this repository) and this
+      build had no remote cache hits, the baseline is written here; upload it
+      as the `nativelink-baseline` artifact when `baseline-created` is "true".
+    required: false
+    default: .nativelink-baseline.json
+  cache-enabled:
+    description: >-
+      "true" when this run used the shared cache. When false the action only
+      records a baseline and writes the job summary; it posts no comment.
+    required: false
+    default: 'true'
+  github-token:
+    description: >-
+      Token with pull-requests write (to post the comment) and actions read
+      (to read the baseline artifact).
+    required: true
+  upgrade-url:
+    description: Link for the one upgrade line in the comment.
+    required: false
+    default: https://github.com/devarispbrown/nativelink-shared-cache/blob/main/marketplace/PLANS.md
+outputs:
+  baseline-created:
+    description: '"true" when this run wrote a new baseline file.'
+    value: ${{ steps.receipt.outputs.baseline-created }}
+  hit-rate:
+    description: Remote cache hits / cacheable actions, 0 to 1.
+    value: ${{ steps.receipt.outputs.hit-rate }}
+  remote-hits:
+    description: Number of remote cache hits.
+    value: ${{ steps.receipt.outputs.remote-hits }}
+  cacheable:
+    description: Number of cacheable actions.
+    value: ${{ steps.receipt.outputs.cacheable }}
+runs:
+  using: composite
+  steps:
+    - id: receipt
+      shell: bash
+      env:
+        INPUT_BEP_FILE: ${{ inputs.bep-file }}
+        INPUT_BASELINE_FILE: ${{ inputs.baseline-file }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_UPGRADE_URL: ${{ inputs.upgrade-url }}
+        INPUT_CACHE_ENABLED: ${{ inputs.cache-enabled }}
+      run: node "${{ github.action_path }}/src/main.mjs"

@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "run_id": 47018939453,
+  "run_url": "https://github.com/devarispbrown/nativelink-demo-rust/actions/runs/47018939453",
+  "head_sha": "b8c4943af38fbc9ef4651e7400207e49d9df55ab",
+  "conclusion": "success",
+  "session": "p6",
+  "trial": 3,
+  "strategy": "no-cache",
+  "scenario": "S4",
+  "role": "warm3",
+  "measured": true,
+  "namespace": "p6-t3-a-8a4f",
+  "ref": "bench/p6-t3-a-8a4f/s4/s4",
+  "label": "p6/t3/no-cache/S4/warm3/p6-t3-a-8a4f",
+  "runner": {
+    "nproc": 4,
+    "mem_gb": 15,
+    "location": "westus2",
+    "vm_size": "Standard_D4ads_v6",
+    "name": "GitHub Actions 1000023276"
+  },
+  "time_s": {
+    "queue": 2.0,
+    "job": 495.0,
+    "step_setup": 4.141,
+    "step_fetch": 52.357,
+    "step_build": 431.058,
+    "disk_cache_restore": null,
+    "disk_cache_save": null
+  },
+  "disk_cache": {
+    "restored_key": null,
+    "restore_archive_bytes": null,
+    "restore_archive_bytes_api": null,
+    "save_archive_bytes": null
+  },
+  "net": {
+    "setup": {
+      "rx_bytes": 57558391,
+      "tx_bytes": 252631,
+      "seconds": 4.141
+    },
+    "fetch": {
+      "rx_bytes": 308501892,
+      "tx_bytes": 1081115,
+      "seconds": 52.357
+    },
+    "build": {
+      "rx_bytes": 367329,
+      "tx_bytes": 702799,
+      "seconds": 431.058
+    },
+    "disk_cache_bytes_after_restore": null,
+    "disk_cache_bytes_after_build": null
+  },
+  "bep": {
+    "runner_count": {
+      "total": 1248,
+      "internal": 474,
+      "processwrapper-sandbox": 779
+    },
+    "actions_cacheable": 779,
+    "remote_cache_hits": 0,
+    "disk_cache_hits": 0,
+    "actions_executed": 779,
+    "hit_rate": 0.0,
+    "bazel_wall_ms": 430949,
+    "bazel_cpu_ms": 28390
+  },
+  "profile": {
+    "cache_check": {
+      "n": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "sum_ms": 0
+    },
+    "remote_download": {
+      "n": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "sum_ms": 0
+    },
+    "remote_upload": {
+      "n": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "sum_ms": 0
+    }
+  }
+}
